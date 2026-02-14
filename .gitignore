@@ -1,0 +1,4 @@
+temp/
+creds/
+__pycache__/
+venv/
