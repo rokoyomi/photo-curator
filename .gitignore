@@ -1,4 +1,4 @@
-temp/
+.drive_cache/
 creds/
 __pycache__/
 venv/

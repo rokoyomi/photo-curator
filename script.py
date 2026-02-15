@@ -1,6 +1,6 @@
 import json
 import os
-from drive import Drive
+from drive import DriveController, Folder, File
 from openapi import OpenAPI
 import tqdm
 import datetime
@@ -8,51 +8,52 @@ import datetime
 
 # ========== CONFIG ==========
 INPUT_FOLDER_ID = "1B4OJnRB0D5yxBvBdd12DiVzDOM5jg8FN"
-FOLDER_ID = "1nmq8r39FVIRqDZ_3J-TuUD9aMRHThm4y"
+OUTPUT_FOLDER_ID = "1WmGSBunQqvdRgwKoeGQxJ-B3UBlA0XVT"
+ROOT_FOLDER_ID = "1nmq8r39FVIRqDZ_3J-TuUD9aMRHThm4y"
 SCORE_THRESHOLD=85
 # ============================
 OPENAI_API_KEY_FILE="creds/openai-api-key.txt"
 SERVICE_ACCOUNT_FILE = "creds/photo-curator-486913-e8efc4ed01af.json"
-OUTPUT_FILE = "results.json"
 
 
 if __name__ == "__main__":
     prompt = open("prompt.txt").read()
 
     now = datetime.datetime.now()
-    workdir = f"temp/{now}"
-    os.mkdir(workdir)
+    cache_dir = ".drive_cache"
 
-    drive_folder = Drive(SERVICE_ACCOUNT_FILE, workdir)
+    drive_controller = DriveController(SERVICE_ACCOUNT_FILE, cache_dir)
+    root_folder = Folder(drive_controller, ROOT_FOLDER_ID)
+    input_folder = Folder(drive_controller, INPUT_FOLDER_ID)
+
     openapi = OpenAPI(OPENAI_API_KEY_FILE, "gpt-4o-mini")
 
-    output_folder_id = drive_folder.create_subfolder(FOLDER_ID, f"{now}")
-    apprv_folder_id = drive_folder.create_subfolder(output_folder_id, "approve")
-    rejct_folder_id = drive_folder.create_subfolder(output_folder_id, "rejected")
+    output_folder = Folder(drive_controller, root_folder.create_folder(f"{now}"))
+    approved_folder_id = output_folder.create_folder("approved")
+    rejected_folder_id = output_folder.create_folder("rejected")
+    output_folder.move(OUTPUT_FOLDER_ID)
 
     print(f"Downloading folder {INPUT_FOLDER_ID}...")
-    drive_folder.download_folder(INPUT_FOLDER_ID)
-
-    file_list = drive_folder.get_file_list(INPUT_FOLDER_ID)
+    file_list = input_folder.download_files()
 
     print(f"Analyzing Images...")
     results = []
     for file in tqdm.tqdm(file_list):
         result = {
-            'id': file['id'],
-            'name': file['name'],
+            'id': file.get_id(),
+            'name': file.get_name(),
             'result': json.loads(
-                openapi.analyse_image(f"{drive_folder.get_folder_path(INPUT_FOLDER_ID)}/{file['name']}", prompt)
+                openapi.analyse_image(file.get_path(), prompt)
             ),
         }
         results.append(result)
 
         if result['result']['overall_score'] > SCORE_THRESHOLD:
-            drive_folder.move_file(file['id'], apprv_folder_id)
+            file.move(approved_folder_id)
         else:
-            drive_folder.move_file(file['id'], rejct_folder_id)
+            file.move(rejected_folder_id)
     
-    with open(f"{workdir}/{OUTPUT_FILE}", "w") as file:
+    with open(f"{cache_dir}/result_{now}.json", "w") as file:
         json.dump(results, file, indent=2)
     
     print("Done! Results saved to results.json")
