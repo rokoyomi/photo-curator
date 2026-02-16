@@ -4,7 +4,7 @@ from PIL import Image
 import numpy as np
 from sklearn.cluster import AgglomerativeClustering
 import numpy as np
-from drive import File
+from gdrive_api import File
 
 class Classifier:
     def get_embedding(self, image_file):

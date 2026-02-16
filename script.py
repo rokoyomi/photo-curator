@@ -1,8 +1,7 @@
 import json
-import os
-from drive import DriveController, Folder, File
-from openapi import OpenAPI
-from cluster import ClipClassifier, CosineClusterer
+from gdrive_api import DriveController, Folder, File
+from openai_api import OpenAPI
+from clustering import ClipClassifier, CosineClusterer
 import cv2
 import tqdm
 import datetime
